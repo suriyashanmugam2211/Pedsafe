@@ -6,3 +6,14 @@
 {"id":"c472250d-a9e5-4b9b-b6a4-cb1fdb5d0bbe","timestamp":"2026-12-26T14:46:03.973Z","event_type":"alert_created","alert_id":"ALT-E4835785","job_id":"JOB-572739DD","category":"Insufficient detection information","severity":"insufficient"}
 {"id":"82c4e2ce-6491-4c51-a425-5421b6471889","timestamp":"2026-12-26T14:46:03.974Z","event_type":"video_processing_completed","job_id":"JOB-572739DD","backend":"ffmpeg-motion-inspector","frames_analyzed":3,"keyframes":2}
 {"id":"ef426664-50ee-4180-9cae-0b1d5bbbbf8f","timestamp":"2026-12-26T14:46:06.432Z","event_type":"video_deleted","job_id":"JOB-572739DD"}
+{"id":"69aac3f3-2d04-4aab-83b7-b0c4e0d41d7c","timestamp":"2026-12-26T14:59:01.022Z","event_type":"server_started","port":3000,"mode":"development"}
+{"id":"1c5d3472-4bc0-44aa-ab22-d262829769d3","timestamp":"2026-12-26T15:00:30.525Z","event_type":"server_started","port":3000,"mode":"development"}
+{"id":"f3d92cdc-5a9a-4ff6-956d-0e88697c9100","timestamp":"2026-12-26T15:00:33.081Z","event_type":"voice_generation_failed","language":"ta-IN","http_status":400}
+{"id":"6d8aed2b-3ddf-412d-a1aa-ced6538ae2c9","timestamp":"2026-12-26T15:00:35.860Z","event_type":"voice_generated","history_id":"VOC-5841FD42","language":"ta-IN","provider":"gemini_tts_fallback","model":"gemini-3.8-flash-lite-tts"}
+{"id":"d1aaa1ae-5932-497c-91d4-2ed03d4ae75b","timestamp":"2026-12-26T15:00:52.950Z","event_type":"server_started","port":3000,"mode":"development"}
+{"id":"4c7cb672-64fb-47b7-b859-88875517cd2c","timestamp":"2026-12-26T15:00:55.320Z","event_type":"voice_generation_failed","language":"ta-IN","http_status":400}
+{"id":"5d7540ca-65f6-4e8a-96ee-35a8605a29b0","timestamp":"2026-12-26T15:00:58.278Z","event_type":"voice_generated","history_id":"VOC-91B0D845","language":"ta-IN","provider":"gemini_tts_fallback","model":"gemini-3.8-flash-lite-tts"}
+{"id":"f45d6d3b-f9d8-4859-b405-7c74541772d0","timestamp":"2026-12-26T15:00:59.254Z","event_type":"voice_generated","history_id":"VOC-906F9B0E","language":"en-IN","model":"bulbul:v4-flash","speaker":"shubh_enhi_ads"}
+{"id":"2346bd82-4633-4bfe-a23f-2dd405506a2f","timestamp":"2026-12-26T15:01:21.378Z","event_type":"settings_updated","keys":["sarvam_speaker_ta"]}
+{"id":"067f28e6-c158-4b33-8914-cc0e2df32cb0","timestamp":"2026-12-26T15:01:21.680Z","event_type":"server_started","port":3000,"mode":"development"}
+{"id":"05d91d61-6d76-489f-a1bc-591e65446394","timestamp":"2026-12-26T15:01:27.412Z","event_type":"voice_generated","history_id":"VOC-74863247","language":"ta-IN","model":"bulbul:v4-flash","speaker":"thenmozhi_ta_customer"}

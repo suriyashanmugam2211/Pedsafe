@@ -24,7 +24,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "frame_stride": 3,
     "enable_tracking": True,
     "sarvam_model": "bulbul:v4-flash",
-    "sarvam_speaker_ta": "meera_ta_news",
+    "sarvam_speaker_ta": "thenmozhi_ta_customer",
     "sarvam_speaker_en": "shubh_enhi_ads",
 }
 

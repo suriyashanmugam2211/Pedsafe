@@ -17,6 +17,8 @@ export interface HealthResponse {
   ffmpeg: boolean;
   ffprobe: boolean;
   sarvam_api_configured: boolean;
+  backup_tts_configured?: boolean;
+  voice_tts_ready?: boolean;
   sarvam_model: string;
   python_backend_connected: boolean;
   python_backend_note: string;
@@ -168,6 +170,7 @@ export interface VoiceResponse {
   speaker: string;
   audioUrl?: string;
   error?: string;
+  notice?: string;
   fallbackRecommended?: boolean;
   historyId?: string;
 }

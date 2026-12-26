@@ -237,11 +237,15 @@ export function DashboardPage({
                   <p className="mt-1 text-xs text-slate-400">
                     {settings?.language === 'ta-IN' ? 'Tamil (ta-IN)' : 'Indian English (en-IN)'}
                     <span aria-hidden="true"> · </span>
-                    {health?.sarvam_api_configured ? 'Sarvam AI configured' : 'API key missing'}
+                    {health?.sarvam_api_configured
+                      ? 'Sarvam AI ready'
+                      : health?.backup_tts_configured
+                        ? 'Backup TTS ready'
+                        : 'Pending voice setup'}
                   </p>
                 </div>
                 <VoiceWaveIcon
-                  active={Boolean(health?.sarvam_api_configured && settings?.voice_enabled)}
+                  active={Boolean(health?.voice_tts_ready && settings?.voice_enabled)}
                   muted={!settings?.voice_enabled}
                   size="sm"
                 />

@@ -8,7 +8,17 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
+import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
+
+// Audio TTS client requires v1beta for gemini-3.8-flash-lite-tts
+const audioAi = process.env.GEMINI_API_KEY?.trim()
+  ? new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    })
+  : null;
 
 const execFileAsync = promisify(execFile);
 
@@ -63,7 +73,7 @@ const DEFAULT_SETTINGS: Record<string, string | number | boolean> = {
   frame_stride: 3,
   enable_tracking: true,
   sarvam_model: process.env.SARVAM_TTS_MODEL || 'bulbul:v4-flash',
-  sarvam_speaker_ta: 'meera_ta_news',
+  sarvam_speaker_ta: 'thenmozhi_ta_customer',
   sarvam_speaker_en: 'shubh_enhi_ads',
   python_backend_url: process.env.PYTHON_BACKEND_URL || 'http://127.0.0.1:8000',
 };
@@ -202,6 +212,12 @@ function seedDefaultSettings(): void {
   const existing = db.prepare('SELECT COUNT(*) as cnt FROM settings').get() as { cnt: number };
   if (existing.cnt === 0) {
     saveSettings(DEFAULT_SETTINGS);
+    return;
+  }
+  // Migrate deprecated/invalid Tamil speaker IDs saved previously
+  const cur = db.prepare("SELECT value FROM settings WHERE key = 'sarvam_speaker_ta'").get() as { value: string } | undefined;
+  if (cur && (cur.value.includes('meera_ta_news') || cur.value.includes('vijay_ta_conversational'))) {
+    saveSettings({ sarvam_speaker_ta: 'thenmozhi_ta_customer' });
   }
 }
 seedDefaultSettings();
@@ -828,6 +844,143 @@ async function runVideoProcessingJob(jobId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 const lastVoiceTimestampByLang = new Map<string, number>();
 
+async function synthesizeWithGeminiTts(params: {
+  text: string;
+  language: 'ta-IN' | 'en-IN';
+  alertId?: string | null;
+  sarvamNote?: string;
+}): Promise<{
+  ok: boolean;
+  httpStatus: number;
+  status: 'generated' | 'unavailable' | 'error';
+  provider: string;
+  model: string;
+  speaker: string;
+  audioUrl?: string;
+  audioFilename?: string;
+  error?: string;
+  notice?: string;
+  fallbackRecommended?: boolean;
+  historyId: string;
+}> {
+  const model = 'gemini-3.8-flash-lite-tts';
+  const voice = params.language === 'ta-IN' ? 'Kore' : 'Puck';
+  const historyId = `VOC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+  if (!audioAi) {
+    const errMsg = 'No server TTS provider is configured. Set SARVAM_API_KEY for Sarvam AI voice synthesis.';
+    db.prepare(`
+      INSERT INTO voice_history (id, alert_id, language, message, provider, model, speaker, status, error_message, audio_filename, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(historyId, params.alertId ?? null, params.language, params.text, 'gemini_tts_fallback', model, voice, 'unavailable', errMsg, null, nowIso());
+    return {
+      ok: false,
+      httpStatus: 503,
+      status: 'unavailable',
+      provider: 'gemini_tts_fallback',
+      model,
+      speaker: voice,
+      error: errMsg,
+      fallbackRecommended: true,
+      historyId,
+    };
+  }
+
+  try {
+    const style =
+      params.language === 'ta-IN'
+        ? 'Speak clearly, calmly, and naturally in Tamil as a helpful pedestrian safety warning assistant.'
+        : 'Speak clearly, calmly, and naturally in Indian English as a helpful pedestrian safety warning assistant.';
+
+    const interaction = await audioAi.interactions.create({
+      model,
+      input: [
+        {
+          type: 'text',
+          text: params.text,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style,
+            },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language: params.language,
+            voice,
+          },
+        ],
+      },
+      store: false,
+    });
+
+    const audioData = interaction.output_audio?.data;
+    if (!audioData) {
+      throw new Error('Backup TTS response returned no audio data.');
+    }
+
+    const audioFilename = `pedsafely_tts_${params.language.replace('-', '_')}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}.wav`;
+    const audioPath = path.join(AUDIO_DIR, audioFilename);
+    fs.writeFileSync(audioPath, Buffer.from(audioData, 'base64'));
+    lastVoiceTimestampByLang.set(params.language, Date.now());
+
+    const notice = params.sarvamNote
+      ? `${params.sarvamNote} Audio synthesized using backup TTS (${model}).`
+      : `SARVAM_API_KEY is not configured; audio synthesized using backup TTS (${model}).`;
+
+    db.prepare(`
+      INSERT INTO voice_history (id, alert_id, language, message, provider, model, speaker, status, error_message, audio_filename, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(historyId, params.alertId ?? null, params.language, params.text, 'gemini_tts_fallback', model, voice, 'generated', notice, audioFilename, nowIso());
+
+    if (params.alertId) {
+      db.prepare('UPDATE alerts SET voice_status = ?, voice_language = ?, voice_message = ?, audio_filename = ? WHERE id = ?').run(
+        'generated_fallback',
+        params.language,
+        params.text,
+        audioFilename,
+        params.alertId,
+      );
+    }
+
+    logEvent('voice_generated', { history_id: historyId, language: params.language, provider: 'gemini_tts_fallback', model });
+    return {
+      ok: true,
+      httpStatus: 200,
+      status: 'generated',
+      provider: 'gemini_tts_fallback',
+      model,
+      speaker: voice,
+      audioUrl: `/api/voice/audio/${audioFilename}`,
+      audioFilename,
+      notice,
+      historyId,
+    };
+  } catch (err) {
+    const errMsg = `Backup TTS failed: ${err instanceof Error ? err.message : 'Unknown error'}`;
+    db.prepare(`
+      INSERT INTO voice_history (id, alert_id, language, message, provider, model, speaker, status, error_message, audio_filename, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(historyId, params.alertId ?? null, params.language, params.text, 'gemini_tts_fallback', model, voice, 'error', errMsg, null, nowIso());
+    logEvent('voice_generation_error', { language: params.language, provider: 'gemini_tts_fallback', error: errMsg });
+    return {
+      ok: false,
+      httpStatus: 502,
+      status: 'error',
+      provider: 'gemini_tts_fallback',
+      model,
+      speaker: voice,
+      error: errMsg,
+      fallbackRecommended: true,
+      historyId,
+    };
+  }
+}
+
 async function synthesizeWithSarvam(params: {
   text: string;
   language: 'ta-IN' | 'en-IN';
@@ -843,15 +996,38 @@ async function synthesizeWithSarvam(params: {
   audioUrl?: string;
   audioFilename?: string;
   error?: string;
+  notice?: string;
   fallbackRecommended?: boolean;
   historyId: string;
 }> {
   const settings = getAllSettings();
   const model = String(settings.sarvam_model || process.env.SARVAM_TTS_MODEL || 'bulbul:v4-flash');
-  const speaker =
+  const VALID_TA_V4_SPEAKERS = new Set([
+    'gokul_ta_narration',
+    'aravind_ta_ads',
+    'aravind_ta_suspense',
+    'vijay_ta_narration',
+    'meenakshi_ta_narration',
+    'nila_ta_customer',
+    'thenmozhi_ta_customer',
+    'senthil_ta_documentary',
+    'arun_ta_customer',
+    'ilango_ta_customer',
+  ]);
+  let speaker =
     params.language === 'ta-IN'
-      ? String(settings.sarvam_speaker_ta || 'meera_ta_news')
+      ? String(settings.sarvam_speaker_ta || 'thenmozhi_ta_customer')
       : String(settings.sarvam_speaker_en || 'shubh_enhi_ads');
+
+  if (model === 'bulbul:v4-flash' && params.language === 'ta-IN' && !VALID_TA_V4_SPEAKERS.has(speaker)) {
+    speaker = 'thenmozhi_ta_customer';
+  }
+
+  // Ensure v3 speaker names are valid if user switches to bulbul:v3
+  if (model === 'bulbul:v3') {
+    speaker = params.language === 'ta-IN' ? 'vijay' : 'shubh';
+  }
+
   const cooldownMs = Math.max(0, Number(settings.cooldown_seconds ?? 8)) * 1000;
 
   if (!params.skipCooldown && cooldownMs > 0) {
@@ -891,6 +1067,13 @@ async function synthesizeWithSarvam(params: {
 
   const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey) {
+    if (audioAi) {
+      return synthesizeWithGeminiTts({
+        text: params.text,
+        language: params.language,
+        alertId: params.alertId,
+      });
+    }
     const historyId = `VOC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const errMsg =
       'SARVAM_API_KEY is not configured on the server. Add it to your environment secrets to enable live Sarvam AI Bulbul voice synthesis. You may use Browser Speech Synthesis as a clearly labelled local fallback.';
@@ -922,7 +1105,7 @@ async function synthesizeWithSarvam(params: {
         'api-subscription-key': apiKey,
       },
       body: JSON.stringify({
-        inputs: [params.text],
+        text: params.text,
         target_language_code: params.language,
         speaker,
         model,
@@ -943,12 +1126,20 @@ async function synthesizeWithSarvam(params: {
         // keep slice
       }
       const errMsg = `Sarvam AI returned HTTP ${response.status}: ${detail}`;
+      logEvent('voice_generation_failed', { language: params.language, http_status: response.status });
+      if (audioAi) {
+        return synthesizeWithGeminiTts({
+          text: params.text,
+          language: params.language,
+          alertId: params.alertId,
+          sarvamNote: errMsg,
+        });
+      }
       const historyId = `VOC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       db.prepare(`
         INSERT INTO voice_history (id, alert_id, language, message, provider, model, speaker, status, error_message, audio_filename, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(historyId, params.alertId ?? null, params.language, params.text, 'sarvam_ai', model, speaker, 'error', errMsg, null, nowIso());
-      logEvent('voice_generation_failed', { language: params.language, http_status: response.status });
       return {
         ok: false,
         httpStatus: 502,
@@ -1022,12 +1213,20 @@ async function synthesizeWithSarvam(params: {
     const errMsg = isAbort
       ? 'Sarvam AI request timed out after 15 seconds.'
       : `Sarvam AI connection failed: ${err instanceof Error ? err.message : 'Unknown error'}`;
+    logEvent('voice_generation_error', { language: params.language, error: errMsg });
+    if (audioAi) {
+      return synthesizeWithGeminiTts({
+        text: params.text,
+        language: params.language,
+        alertId: params.alertId,
+        sarvamNote: errMsg,
+      });
+    }
     const historyId = `VOC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     db.prepare(`
       INSERT INTO voice_history (id, alert_id, language, message, provider, model, speaker, status, error_message, audio_filename, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(historyId, params.alertId ?? null, params.language, params.text, 'sarvam_ai', model, speaker, 'error', errMsg, null, nowIso());
-    logEvent('voice_generation_error', { language: params.language, error: errMsg });
     return {
       ok: false,
       httpStatus: 504,
@@ -1181,6 +1380,8 @@ app.get('/api/health', async (_req: Request, res: Response) => {
     ffmpeg: ffmpegOk,
     ffprobe: ffprobeOk,
     sarvam_api_configured: sarvamConfigured,
+    backup_tts_configured: Boolean(audioAi),
+    voice_tts_ready: sarvamConfigured || Boolean(audioAi),
     sarvam_model: String(settings.sarvam_model || 'bulbul:v4-flash'),
     python_backend_connected: pyHealth.ok,
     python_backend_note: pyHealth.ok
@@ -1562,6 +1763,7 @@ app.get('/api/voice/history', (_req: Request, res: Response) => {
       created_at: r.created_at,
     })),
     sarvam_api_configured: Boolean(process.env.SARVAM_API_KEY?.trim()),
+    backup_tts_configured: Boolean(audioAi),
   });
 });
 

@@ -16,7 +16,7 @@ AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 SARVAM_TTS_ENDPOINT = "https://api.sarvam.ai/text-to-speech"
 
 DEFAULT_SPEAKERS = {
-    "ta-IN": "meera_ta_news",
+    "ta-IN": "thenmozhi_ta_customer",
     "en-IN": "shubh_enhi_ads",
 }
 
@@ -87,7 +87,7 @@ class SarvamVoiceService:
             }
 
         payload = {
-            "inputs": [message],
+            "text": message,
             "target_language_code": lang,
             "speaker": selected_speaker,
             "model": selected_model,
