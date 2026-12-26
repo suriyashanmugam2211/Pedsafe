@@ -1,0 +1,6 @@
+{
+  "name": "PedSafely",
+  "description": "AI-powered voice-assisted traffic safety and pedestrian monitoring system with YOLO detection tracking, experimental Random Forest integration, and multilingual Sarvam AI voice alerts.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

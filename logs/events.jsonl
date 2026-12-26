@@ -1,0 +1,8 @@
+{"id":"4f6a2671-e106-46bd-894c-5d9721fd28af","timestamp":"2026-12-26T14:45:51.233Z","event_type":"settings_updated","keys":["language","voice_enabled","cooldown_seconds","confidence_threshold","proximity_threshold","max_upload_mb","frame_stride","enable_tracking","sarvam_model","sarvam_speaker_ta","sarvam_speaker_en","python_backend_url"]}
+{"id":"256bbeb0-d813-41c4-a8de-e8a726817ec5","timestamp":"2026-12-26T14:45:51.584Z","event_type":"server_started","port":3000,"mode":"development"}
+{"id":"64624d55-9b72-4367-8539-b6731f101e2c","timestamp":"2026-12-26T14:45:55.020Z","event_type":"voice_generation_unavailable","language":"ta-IN","reason":"missing_api_key"}
+{"id":"d9a9fea3-6c69-4dbe-ac97-e1248c8ed267","timestamp":"2026-12-26T14:46:03.355Z","event_type":"video_uploaded","job_id":"JOB-572739DD","original_name":"pedsafely_smoke.mp4","file_size":9282,"duration_sec":1.5,"resolution":"320x240"}
+{"id":"125575c8-5b71-4830-9c28-80a29b7d62f5","timestamp":"2026-12-26T14:46:03.389Z","event_type":"video_processing_started","job_id":"JOB-572739DD","original_name":"pedsafely_smoke.mp4"}
+{"id":"c472250d-a9e5-4b9b-b6a4-cb1fdb5d0bbe","timestamp":"2026-12-26T14:46:03.973Z","event_type":"alert_created","alert_id":"ALT-E4835785","job_id":"JOB-572739DD","category":"Insufficient detection information","severity":"insufficient"}
+{"id":"82c4e2ce-6491-4c51-a425-5421b6471889","timestamp":"2026-12-26T14:46:03.974Z","event_type":"video_processing_completed","job_id":"JOB-572739DD","backend":"ffmpeg-motion-inspector","frames_analyzed":3,"keyframes":2}
+{"id":"ef426664-50ee-4180-9cae-0b1d5bbbbf8f","timestamp":"2026-12-26T14:46:06.432Z","event_type":"video_deleted","job_id":"JOB-572739DD"}
